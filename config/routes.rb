@@ -3,6 +3,7 @@ Rails.app.routes.draw do
     resources :scenes do
       member do
         patch :sync
+        post :secondary
       end
     end
     resources :responses do

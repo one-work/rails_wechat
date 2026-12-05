@@ -22,6 +22,11 @@
       icon: 'reply-all',
       title: t('.responses.index.title'),
       enable: model.response
+    },
+    {
+      action: url_for(action: 'secondary', id: model.id),
+      icon: 'qrcode',
+      title: t('.secondary.title')
     }
   ) { yield }
 %>

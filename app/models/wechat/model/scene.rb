@@ -45,6 +45,7 @@ module Wechat
       scope :expired, -> { where(expire_at: ..Time.current) }
 
       has_one_attached :qrcode
+      has_one_attached :secondary_qrcode  # 专门用于小程序的二维码
 
       before_validation :sync_from_app, if: -> { organ_id.blank? && appid.present? && appid_changed? }
       before_validation :init_match_value, if: -> { new_record? && handle }
@@ -145,6 +146,17 @@ module Wechat
       rescue => e
       end
       r
+    end
+
+    def get_secondary_qrcode!
+      url = Rails.app.routes.url_for(
+        controller: 'print/admin/home',
+        action: 'bind',
+        host: "demo.#{Rails.app.routes.default_url_options[:host]}"
+      )
+      r = app.api.create_wxa_qrcode(url)
+      self.secondary_qrcode.attach io: r, filename: match_value
+      self.save
     end
 
     def program_query

@@ -1,7 +1,7 @@
 module Wechat
   class Panel::ScenesController < Panel::BaseController
     before_action :set_app
-    before_action :set_scene, only: [:show, :edit, :update, :destroy, :actions]
+    before_action :set_scene, only: [:show, :edit, :update, :destroy, :actions, :secondary]
     before_action :set_new_scene, only: [:new, :create]
 
     def index
@@ -14,6 +14,10 @@ module Wechat
     def sync
       r= @app.api.menu_create @app.menu
       render 'sync', locals: { notice: r.to_s }
+    end
+
+    def secondary
+      @scene.get_secondary_qrcode!
     end
 
     private
