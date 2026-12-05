@@ -160,7 +160,7 @@ module Wechat
         expire = { is_expire: false }
       end
 
-      r = app.api.generate_url(url, query: "url=#{ERB::Util.url_encode(url)}", **expire)
+      r = app.api.generate_url(query: "url=#{ERB::Util.url_encode(url)}", **expire)
       self.qrcode_url = r['url_link']
       self.save
     end
