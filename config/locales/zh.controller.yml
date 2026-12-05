@@ -202,6 +202,8 @@ zh:
       scenes:
         index:
           title: 场景码
+        secondary:
+          title: 纯二维码
       corps:
         index:
           title: 授权企业
