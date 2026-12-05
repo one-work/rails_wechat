@@ -4,6 +4,10 @@
 </div>
 <div>
   <dt><%= Wechat::Scene.human_attribute_name(:qrcode_url) %></dt>
+  <dd><%= @scene.qrcode_url %></dd>
+</div>
+<div>
+  <dt><%= Wechat::Scene.human_attribute_name(:qrcode_data_url) %></dt>
   <dd><%= image_tag @scene.qrcode_data_url, class: 'image is-128x128' if @scene.qrcode_data_url %></dd>
 </div>
 <div>

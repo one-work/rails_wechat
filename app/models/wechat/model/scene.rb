@@ -154,8 +154,14 @@ module Wechat
         action: 'bind',
         host: "demo.#{Rails.app.routes.default_url_options[:host]}"
       )
-      r = app.api.create_wxa_qrcode(url)
-      self.secondary_qrcode.attach io: r, filename: match_value
+      if expire_seconds
+        expire = { is_expire: true, expire_type: 0, expire_time: expire_at.to_i }
+      else
+        expire = { is_expire: false }
+      end
+
+      r = app.api.generate_url(url, query: "url=#{ERB::Util.url_encode(url)}", **expire)
+      self.qrcode_url = r['url_link']
       self.save
     end
 
