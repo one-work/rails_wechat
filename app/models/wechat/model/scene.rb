@@ -16,6 +16,8 @@ module Wechat
       attribute :state_uuid, :string
       attribute :broadcast_to, :string
 
+      attr_accessor :qrcode_error
+
       enum :env_version, {
         release: 'release',
         trial: 'trial',
@@ -79,10 +81,21 @@ module Wechat
     end
 
     def to_qrcode!
+      previous_expire_at = saved_change_to_expire_at&.first
+
       commit_to_wechat
       self.save!
 
-      broadcast_to_session
+      if qrcode_error.present?
+        # 微信接口不可用时回滚有效期，保证下次点击可以重新生成二维码
+        if previous_expire_at.present? && persisted?
+          update_column(:expire_at, previous_expire_at)
+          # 原二维码已过期则一并清空，避免页面展示失效的二维码
+          update_columns(qrcode_ticket: nil, qrcode_url: nil) if previous_expire_at < Time.current
+        end
+      else
+        broadcast_to_session
+      end
     end
 
     def broadcast_to_session
@@ -119,16 +132,23 @@ module Wechat
         get_wxa_qrcode
       end
       self
+    rescue StandardError => e
+      record_qrcode_error "#{e.class}: #{e.message}"
+      self
     end
 
     def get_public_qrcode
-      if expire_seconds
-        r = app.api.qrcode_create_scene self.match_value, expire_seconds
+      r = if expire_seconds
+        app.api.qrcode_create_scene self.match_value, expire_seconds
       else
-        r = app.api.qrcode_create_limit_scene self.match_value
+        app.api.qrcode_create_limit_scene self.match_value
       end
-      self.qrcode_ticket = r['ticket']
-      self.qrcode_url = r['url']
+
+      return record_qrcode_error("微信接口返回错误：#{r['errcode']} #{r['errmsg']}") if wechat_error_response?(r)
+
+      # 接口失败时保留上一次有效的二维码，避免把 ticket/url 清空
+      self.qrcode_ticket = r['ticket'] if r['ticket'].present?
+      self.qrcode_url = r['url'] if r['url'].present?
       r
     end
 
@@ -141,11 +161,24 @@ module Wechat
       end
 
       r = app.api.get_wxacode_unlimit(value, **options)
+      return record_qrcode_error("微信接口返回错误：#{r['errcode']} #{r['errmsg']}") if wechat_error_response?(r)
+
       begin
         self.qrcode.attach io: r, filename: "#{match_value}"
       rescue => e
+        record_qrcode_error "二维码保存失败：#{e.message}"
       end
       r
+    end
+
+    def wechat_error_response?(response)
+      response.is_a?(Hash) && response['errcode'].present? && response['errcode'].to_i != 0
+    end
+
+    def record_qrcode_error(message)
+      self.qrcode_error = message
+      Rails.logger.warn "\e[35m Scene:#{id} #{message}\e[0m"
+      nil
     end
 
     def get_secondary_qrcode!
